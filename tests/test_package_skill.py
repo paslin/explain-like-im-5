@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from package_skill import build_package
+from validate_skill import validate_skill
 
 
 def write(path: Path, text: str) -> None:
@@ -31,6 +32,17 @@ def make_skill(base: Path) -> Path:
 
 
 class PackageSkillTests(unittest.TestCase):
+    def test_extracted_package_passes_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_skill(Path(tmp) / "src")
+            write(root / "SKILL.md", (root / "SKILL.md").read_text(encoding="utf-8")
+                  + "\nSee [words](references/words.md).\n")
+            archive = build_package(root, Path(tmp) / "dist")
+            destination = Path(tmp) / "unpacked"
+            with zipfile.ZipFile(archive) as package:
+                package.extractall(destination)
+            self.assertEqual(validate_skill(destination / root.name), [])
+
     def test_package_contains_only_runtime_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_skill(Path(tmp) / "src")
