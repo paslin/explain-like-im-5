@@ -66,6 +66,9 @@ tests/                       unit tests for the scripts
 
 ## Check it yourself
 
+Run `make` or `make check` to validate, test and package the skill with Python 3.
+If you do not have Make, run the commands below with your Python 3 interpreter.
+
 ```bash
 python scripts/validate_skill.py .
 python -m unittest discover -s tests -v
