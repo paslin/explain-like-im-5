@@ -29,9 +29,45 @@ class ValidateSkillTests(unittest.TestCase):
             make_skill(Path(tmp), body=body)
             self.assertEqual(validate_skill(root), [])
 
+    def test_frontmatter_keys(self):
+        for field, expected in [
+            ("name: second", ["SKILL.md: duplicate frontmatter key: name"]),
+            ("author: Ada", ["SKILL.md: unexpected frontmatter key: author"]),
+            ("compatibility: Python 3", []),
+        ]:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as tmp:
+                root = make_skill(Path(tmp))
+                path = root / "SKILL.md"
+                text = path.read_text(encoding="utf-8")
+                write(path, text.replace("license: MIT", f"license: MIT\n{field}"))
+                self.assertEqual(validate_skill(root), expected)
+
     def test_missing_skill_md(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIn("SKILL.md not found", validate_skill(tmp)[0])
+
+    def test_malformed_eval_files(self):
+        grader = "graders/01-check.md"
+        for file, replacement, error in [
+            ("prompt.md", None, "missing prompt.md"),
+            ("case.yaml", None, "missing case.yaml"),
+            ("case.yaml", "name: example\n", "case.yaml: missing schema_version"),
+            (grader, "Check.", f"{grader}: missing grader frontmatter"),
+            (grader, "---\nname: check\n---\nCheck.", f"{grader}: missing grader frontmatter"),
+        ]:
+            with self.subTest(file=file, replacement=replacement), tempfile.TemporaryDirectory() as tmp:
+                root = make_skill(Path(tmp))
+                case = root / "evals" / "example"
+                write(case / "prompt.md", "---\ntags: [x]\n---\n\nHello\n")
+                write(case / "case.yaml", 'schema_version: "1.1"\nname: example\n')
+                write(case / grader, "---\ntype: llm\n---\n\nCheck.\n")
+                self.assertEqual(validate_skill(root), [])
+                if replacement is None:
+                    (case / file).unlink()
+                else:
+                    write(case / file, replacement)
+                self.assertEqual(validate_skill(root), [f"evals/example: {error}" if replacement is None
+                                                        else f"evals/example/{error}"])
 
     def test_missing_frontmatter(self):
         with tempfile.TemporaryDirectory() as tmp:
